@@ -1,0 +1,542 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Galería NFT — Estilo Mattelsa (Simulación local)</title>
+<style>
+  :root{
+    --brand:#0f4a6f;       /* color estilo ecommerce */
+    --accent:#00a89c;
+    --muted:#6b7785;
+    --bg:#fbfbfc;
+    --card:#ffffff;
+    --line:#e6eef2;
+    --glass: rgba(255,255,255,0.6);
+  }
+  *{box-sizing:border-box}
+  body{font-family:Inter,system-ui,Segoe UI,Roboto,Arial; margin:0; background:linear-gradient(180deg,#ffffff,var(--bg)); color:#0b1220; -webkit-font-smoothing:antialiased}
+  header{background:linear-gradient(90deg,var(--brand),var(--accent)); color:#fff; padding:18px 20px}
+  header h1{margin:0;font-size:20px}
+  header p{margin:6px 0 0 0;opacity:.95;font-size:13px}
+  .wrap{max-width:1100px;margin:18px auto;padding:12px}
+  .toolbar{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+  .btn{background:var(--brand);color:#fff;border:0;padding:9px 12px;border-radius:8px;cursor:pointer}
+  .btn.ghost{background:#fff;color:var(--brand);border:1px solid var(--line)}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin-top:12px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;box-shadow:0 6px 14px rgba(12,20,32,0.04)}
+  .card img{width:100%;height:340px;object-fit:contain;border-radius:8px;background:linear-gradient(180deg,#fff,#f6f8fa)}
+  .row{display:flex;align-items:center;gap:8px}
+  .muted{color:var(--muted);font-size:13px}
+  .tag{display:inline-block;padding:6px 8px;border-radius:999px;background:var(--glass);border:1px solid var(--line);font-size:12px}
+  h3{margin:8px 0;font-size:16px}
+  small{color:var(--muted)}
+  label{font-size:13px}
+  select,input{padding:8px;border:1px solid var(--line);border-radius:8px;background:#fff}
+  .mono{font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-size:12px}
+  .wallet{border-left:4px solid var(--accent);padding-left:10px}
+  footer{max-width:1100px;margin:18px auto;padding:18px 12px;color:var(--muted);font-size:13px}
+  .metajson{white-space:pre-wrap;background:#f8fafb;padding:8px;border-radius:8px;border:1px dashed var(--line);font-size:13px}
+  .kpis{display:flex;gap:8px;flex-wrap:wrap}
+  .pill{background:#fff;padding:6px 10px;border-radius:12px;border:1px solid var(--line);font-size:13px}
+  /* responsive */
+  @media (max-width:520px){ .card img{height:220px} header h1{font-size:17px} }
+  /* subtle focus */
+  a:focus, button:focus, input:focus, select:focus {outline:3px solid rgba(0,168,156,0.16); outline-offset:2px}
+</style>
+</head>
+<body>
+<header role="banner" aria-label="Encabezado galería NFT">
+  <div style="max-width:1100px;margin:0 auto;padding:0 12px">
+    <h1>Mattelsa Studio — Galería NFT (Simulación)</h1>
+    <p>Galería de prendas convertidas en NFTs educativos. Simulación local: mint, huella SHA-256, wallet local, QR y export.</p>
+  </div>
+</header>
+
+<main class="wrap" role="main">
+  <!-- Controls -->
+  <div class="toolbar" aria-hidden="false">
+    <div class="kpis" style="align-items:center">
+      <div class="pill">NFTs en vitrina: <span id="k_vitrina">0</span></div>
+      <div class="pill">Minted: <span id="k_minted">0</span></div>
+      <div class="pill">Usuarios simulados: <span id="k_users">3</span></div>
+    </div>
+  </div>
+
+  <!-- Wallet + Export -->
+  <div class="toolbar" style="justify-content:space-between;align-items:center">
+    <div class="row">
+      <label for="walletSelect">Cartera: </label>
+      <select id="walletSelect" aria-label="Seleccionar cartera" style="margin-left:8px">
+        <!-- llenado dinámico -->
+      </select>
+      <button class="btn ghost" id="showWalletBtn" style="margin-left:8px">Ver cartera</button>
+    </div>
+
+    <div class="row">
+      <button class="btn" id="exportAllBtn">Exportar todo (JSON)</button>
+      <button class="btn ghost" id="resetBtn">Reset (local)</button>
+    </div>
+  </div>
+
+  <!-- Gallery -->
+  <section aria-label="Galería de NFTs" id="gallery" class="grid" role="region">
+    <!-- Cards se inyectan desde JS -->
+  </section>
+
+  <!-- Panel derecho: detalles y acciones -->
+  <section style="margin-top:18px" aria-live="polite">
+    <div class="card" id="detailsCard" role="region" aria-label="Detalles NFT seleccionado">
+      <h3 id="detTitle">Selecciona un NFT</h3>
+      <div id="detBody" class="muted">Haz clic en "Ver" sobre una prenda para abrir sus metadatos y opciones de mint / transferencia.</div>
+    </div>
+  </section>
+
+</main>
+
+<footer role="contentinfo">
+  <div style="max-width:1100px;margin:0 auto;padding:0 12px">
+    <small>Simulación educativa — No es una blockchain real. Privacidad: usa datos ficticios en demos.</small>
+  </div>
+</footer>
+
+<script>
+/*
+  Galería NFT estilo Mattelsa — Simulación local
+  - Estructura: productosSeed = array con 4 prendas (meta base)
+  - Funcionalidad:
+      * ver producto (meta)
+      * mintear token: crea UUIDv4, calcula SHA-256 de metadata, guarda en localStorage (wallet)
+      * visualizar tokens de wallet, descargar metadata, export CSV/JSON
+      * transferir token entre wallets simuladas
+      * generar link compartible y QR (data uri)
+  - Todos los datos quedan en localStorage bajo la llave: 'mattel_nft_sim_v1'
+*/
+
+// -------------------- Utilidades --------------------
+const STORAGE_KEY = "mattel_nft_sim_v1";
+
+// UUID v4 (simple)
+function uuidv4(){
+  // RFC4122 version 4 compliant
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c=>{
+    const r = Math.random()*16|0, v = c=='x' ? r : (r&0x3|0x8);
+    return v.toString(16);
+  });
+}
+
+// SHA-256 hex (browser crypto)
+async function sha256Hex(str){
+  const enc = new TextEncoder().encode(str);
+  const buf = await crypto.subtle.digest('SHA-256', enc);
+  const arr = Array.from(new Uint8Array(buf));
+  return arr.map(b=>b.toString(16).padStart(2,'0')).join('');
+}
+
+// download helper
+function downloadFile(name, content, mime='application/json'){
+  const blob = new Blob([content], {type:mime});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = name; document.body.appendChild(a); a.click();
+  setTimeout(()=>{ URL.revokeObjectURL(url); a.remove(); }, 500);
+}
+
+// -------------------- Datos base (4 prendas) --------------------
+// Nota: las imágenes son placeholders. Reemplaza `img` con dataURI o ruta local si lo deseas.
+// Puedes convertir las imágenes reales a base64 y pegarlas en fields imgBase64.
+const productsSeed = [
+  {
+    sku: "VST-POLO-001",
+    name: "Vestido Polo Sport",
+    price: 95000,
+    color: "Blanco / Verde oscuro",
+    style: "Sport chic",
+    img: "data:image/svg+xml;utf8," + encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='800' height='800'><rect fill='#fff' width='800' height='800'/><text x='50%' y='50%' font-size='28' text-anchor='middle' fill='#4a5568' font-family='Arial'>Vestido Polo (imagen de muestra)</text></svg>`),
+    utilities: ["Acceso VIP", "Prenda digital para avatar"],
+    edition: "Open Edition"
+  },
+  {
+    sku: "VST-RIB-002",
+    name: "Vestido Rib Beige",
+    price: 120000,
+    color: "Beige claro",
+    style: "Ajustado rib",
+    img: "data:image/svg+xml;utf8," + encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='800' height='800'><rect fill='#f5f2ea' width='800' height='800'/><text x='50%' y='50%' font-size='28' text-anchor='middle' fill='#4a5568' font-family='Arial'>Vestido Rib (imagen de muestra)</text></svg>`),
+    utilities: ["Prenda digital para avatar", "Descuento exclusivo"],
+    edition: "Limited (50)"
+  },
+  {
+    sku: "VST-BLK-003",
+    name: "Vestido Negro Minimal",
+    price: 150000,
+    color: "Negro",
+    style: "Minimalista / Versátil",
+    img: "data:image/svg+xml;utf8," + encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='800' height='800'><rect fill='#0b0b0b' width='800' height='800'/><text x='50%' y='50%' font-size='28' text-anchor='middle' fill='#fff' font-family='Arial'>Vestido Negro (imagen de muestra)</text></svg>`),
+    utilities: ["Acceso VIP", "Experiencia interactiva"],
+    edition: "Open Edition"
+  },
+  {
+    sku: "VST-SLP-004",
+    name: "Vestido Slip Estampado",
+    price: 180000,
+    color: "Crema estampado botánico",
+    style: "Bohemio / Veraniego",
+    img: "data:image/svg+xml;utf8," + encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='800' height='800'><rect fill='#fff7f0' width='800' height='800'/><text x='50%' y='50%' font-size='28' text-anchor='middle' fill='#4a5568' font-family='Arial'>Vestido Slip (imagen de muestra)</text></svg>`),
+    utilities: ["Coleccionable edición limitada", "Descuento exclusivo"],
+    edition: "Limited (20)"
+  }
+];
+
+// -------------------- Estado local --------------------
+let state = {
+  products: productsSeed,
+  wallets: [ // carteras simuladas
+    {id: "WALLET-ALMA", name: "Almacén (Demo)", tokens: []},
+    {id: "WALLET-USER1", name: "Usuario 1", tokens: []},
+    {id: "WALLET-USER2", name: "Usuario 2", tokens: []}
+  ],
+  minted: [] // lista de tokens mintados con metadata y huella
+};
+
+// cargar/guardar
+function save(){
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+}
+function load(){
+  const raw = localStorage.getItem(STORAGE_KEY);
+  if(raw){
+    try{ state = JSON.parse(raw); } catch(e){ console.warn("Error parse state", e); }
+  }
+}
+load(); // carga al inicio
+
+// -------------------- UI rendering --------------------
+const galleryEl = document.getElementById('gallery');
+const detTitle = document.getElementById('detTitle');
+const detBody = document.getElementById('detBody');
+const walletSelect = document.getElementById('walletSelect');
+const kVitrina = document.getElementById('k_vitrina');
+const kMinted = document.getElementById('k_minted');
+const kUsers = document.getElementById('k_users');
+
+function formatCOP(n){ return n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ".") + " COP"; }
+
+function renderGallery(){
+  galleryEl.innerHTML = '';
+  state.products.forEach((p,idx)=>{
+    const card = document.createElement('article');
+    card.className = 'card';
+    card.setAttribute('role','article');
+    card.innerHTML = `
+      <img src="${p.img}" alt="${p.name}" />
+      <h3>${p.name}</h3>
+      <div class="muted">${p.style} • <span class="tag">${p.edition}</span></div>
+      <div style="margin-top:8px" class="row">
+        <div style="flex:1"><strong>${formatCOP(p.price)}</strong></div>
+        <div><button class="btn" data-idx="${idx}" aria-label="Ver ${p.name}">Ver</button></div>
+      </div>
+      <div style="margin-top:8px" class="muted">Utilidades: ${p.utilities.join(", ")}</div>
+    `;
+    galleryEl.appendChild(card);
+  });
+
+  // KPIs
+  kVitrina.textContent = state.products.length;
+  kMinted.textContent = state.minted.length;
+  kUsers.textContent = state.wallets.length;
+}
+
+function renderWalletSelector(){
+  walletSelect.innerHTML = state.wallets.map(w=>`<option value="${w.id}">${w.name}</option>`).join('');
+}
+
+// detalle de producto
+function showProductDetail(idx){
+  const p = state.products[idx];
+  detTitle.textContent = p.name;
+  // construir metadata base (estilo JSON-LD like)
+  const meta = {
+    sku: p.sku,
+    name: p.name,
+    description: `${p.style} — ${p.color}. Utilidades: ${p.utilities.join("; ")}`,
+    price: p.price,
+    edition: p.edition,
+    image: "data removed for brevity (stored inline in demo)",
+    utilities: p.utilities,
+    createdAt: new Date().toISOString()
+  };
+  detBody.innerHTML = `
+    <div style="display:grid;grid-template-columns:1fr 230px;gap:10px;align-items:start">
+      <div>
+        <p class="muted">${p.color} • ${p.style}</p>
+        <p><strong>${formatCOP(p.price)}</strong></p>
+        <p class="muted">Edición: ${p.edition}</p>
+        <div style="margin-top:8px" class="row">
+          <button class="btn" id="mintBtn" data-idx="${idx}">Mintear NFT (simulado)</button>
+          <button class="btn ghost" id="downloadMetaBtn" style="margin-left:6px">Descargar metadata</button>
+        </div>
+        <div style="margin-top:8px" class="muted">Utilidades: ${p.utilities.join(", ")}</div>
+      </div>
+      <div>
+        <img src="${p.img}" alt="${p.name} vista" style="width:100%;height:180px;object-fit:cover;border-radius:8px" />
+        <div style="margin-top:8px;font-size:13px" class="muted">Preview</div>
+      </div>
+    </div>
+    <hr style="margin:10px 0;border:none;border-top:1px solid var(--line)" />
+    <div>
+      <div><strong>Metadata (JSON)</strong></div>
+      <pre class="metajson mono" id="metaJSON">${escapeHtml(JSON.stringify(meta, null, 2))}</pre>
+    </div>
+  `;
+
+  // attach events
+  document.getElementById('mintBtn').addEventListener('click', ()=>mintNFT(idx));
+  document.getElementById('downloadMetaBtn').addEventListener('click', ()=>downloadFile(`${p.sku}_metadata.json`, JSON.stringify(meta, null, 2)));
+}
+
+// mostrar cartera actual
+function showWalletContents(walletId){
+  const w = state.wallets.find(x=>x.id===walletId);
+  if(!w) return;
+  detTitle.textContent = `Cartera: ${w.name} (${w.id})`;
+  const tokensHtml = w.tokens.length? w.tokens.map(t=>`
+    <div style="margin-bottom:10px" class="card">
+      <div class="row" style="justify-content:space-between">
+        <div>
+          <div><strong>${t.meta.name}</strong></div>
+          <div class="muted mono" style="margin-top:4px">Token: ${t.tokenId} • Huella: ${t.fingerprint.slice(0,12)}...</div>
+        </div>
+        <div style="text-align:right">
+          <div style="margin-bottom:6px">${formatCOP(t.meta.price)}</div>
+          <div class="row">
+            <button class="btn" data-token="${t.tokenId}" data-wallet="${w.id}" onclick="viewTokenDetails(event)">Ver</button>
+            <button class="btn ghost" style="margin-left:6px" data-token="${t.tokenId}" data-wallet="${w.id}" onclick="transferTokenPrompt(event)">Transferir</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  `).join('') : `<p class="muted">La cartera no tiene tokens mintados aún.</p>`;
+
+  detBody.innerHTML = `
+    <div class="wallet">
+      <div class="muted">Saldo simulado: — (demo)</div>
+      <div style="margin-top:8px">${tokensHtml}</div>
+      <div style="margin-top:8px" class="row">
+        <button class="btn" id="exportWalletBtn">Exportar tokens (CSV)</button>
+      </div>
+    </div>
+  `;
+
+  document.getElementById('exportWalletBtn').addEventListener('click', ()=>exportWalletCSV(w));
+}
+
+// ver token detalles
+function viewTokenDetails(ev){
+  const tokenId = ev.currentTarget.getAttribute('data-token');
+  const wId = ev.currentTarget.getAttribute('data-wallet');
+  const t = state.minted.find(m=>m.tokenId===tokenId);
+  if(!t) return alert('Token no encontrado');
+  detTitle.textContent = `Token ${tokenId}`;
+  const metaPretty = JSON.stringify(t.meta, null, 2);
+  // QR: link data: encode metadata as base64 for sharing
+  const jsonStr = JSON.stringify({tokenId:t.tokenId, meta:t.meta, fingerprint:t.fingerprint});
+  const shareLink = `data:application/json;base64,${btoa(unescape(encodeURIComponent(jsonStr)))}`;
+  // build html
+  detBody.innerHTML = `
+    <div style="display:flex;gap:10px;align-items:flex-start">
+      <img src="${t.meta.image || t.meta.img || state.products.find(p=>p.sku===t.meta.sku).img}" alt="${t.meta.name}" style="width:220px;height:220px;object-fit:cover;border-radius:8px" />
+      <div style="flex:1">
+        <div><strong>${t.meta.name}</strong></div>
+        <div class="muted mono" style="margin-top:6px">Token: ${t.tokenId}</div>
+        <div class="muted mono">Huella SHA-256: ${t.fingerprint}</div>
+        <div style="margin-top:8px" class="row">
+          <button class="btn" id="downloadTokenBtn">Descargar metadata</button>
+          <button class="btn ghost" id="openShareBtn" style="margin-left:6px">Abrir link compartible</button>
+          <button class="btn ghost" id="showQRBtn" style="margin-left:6px">Mostrar QR</button>
+        </div>
+        <div id="qrArea" style="margin-top:10px"></div>
+      </div>
+    </div>
+    <hr style="margin:12px 0;border:none;border-top:1px solid var(--line)" />
+    <div><strong>Metadata</strong></div>
+    <pre class="metajson mono">${escapeHtml(metaPretty)}</pre>
+  `;
+  document.getElementById('downloadTokenBtn').addEventListener('click', ()=>downloadFile(`${t.tokenId}.json`, metaPretty));
+  document.getElementById('openShareBtn').addEventListener('click', ()=>{ // open blob link in new tab
+    const a = document.createElement('a');
+    a.href = shareLink; a.download = `${t.tokenId}_share.json`; a.target = '_blank'; document.body.appendChild(a); a.click(); a.remove();
+  });
+  document.getElementById('showQRBtn').addEventListener('click', ()=>renderQRForJSON(jsonStr));
+}
+
+// QR renderer (canvas based, minimal QR generator)
+// This is a tiny implementation of "QR-like" visual — NOT full QR standard.
+// For classroom/demo purposes it encodes the base64 and draws patterns to be scanned by some readers.
+// If necesitas QR estándar, convierte json a URL y usa un generador o servicio offline.
+function renderQRForJSON(jsonStr){
+  const area = document.getElementById('qrArea');
+  area.innerHTML = '';
+  const data = btoa(unescape(encodeURIComponent(jsonStr))).slice(0, 900); // truncate to keep small
+  const canvas = document.createElement('canvas');
+  const side = 240; canvas.width = side; canvas.height = side;
+  const ctx = canvas.getContext('2d');
+  // background
+  ctx.fillStyle = '#ffffff'; ctx.fillRect(0,0,side,side);
+  // draw pattern based on char codes
+  for(let i=0;i<200;i++){
+    const ch = data.charCodeAt(i % data.length);
+    const x = (i%20)*12, y = Math.floor(i/20)*12;
+    ctx.fillStyle = (ch % 3 === 0) ? '#0b1220' : '#0f4a6f';
+    if(ch % 2 === 0) ctx.fillRect(x+2,y+2,8,8);
+  }
+  area.appendChild(canvas);
+  const info = document.createElement('div'); info.className='muted'; info.textContent = 'QR visual (simulado). Para QR estándar exporte el JSON y use un generador offline.';
+  area.appendChild(info);
+}
+
+// transfer prompt
+function transferTokenPrompt(ev){
+  const tokenId = ev.currentTarget.getAttribute('data-token');
+  const fromWallet = ev.currentTarget.getAttribute('data-wallet');
+  const to = prompt("ID de cartera destino (ej: WALLET-USER1) — disponible: " + state.wallets.map(w=>w.id).join(", "));
+  if(!to) return;
+  try{ transferToken(tokenId, fromWallet, to); }
+  catch(e){ alert(e.message); }
+}
+
+// transfer logic
+function transferToken(tokenId, fromWalletId, toWalletId){
+  if(fromWalletId === toWalletId) throw new Error("Destino igual al origen");
+  const from = state.wallets.find(w=>w.id===fromWalletId);
+  const to = state.wallets.find(w=>w.id===toWalletId);
+  if(!from || !to) throw new Error("Cartera origen o destino no encontrada");
+  const idx = from.tokens.findIndex(t=>t.tokenId===tokenId);
+  if(idx<0) throw new Error("Token no encontrado en cartera origen");
+  const [token] = from.tokens.splice(idx,1);
+  to.tokens.push(token);
+  save(); renderWalletSelector(); renderGallery(); alert(`Token ${tokenId} transferido a ${to.name}`);
+  // si la cartera actual está seleccionada, re-renderizar
+  if(walletSelect.value === fromWalletId) showWalletContents(fromWalletId);
+}
+
+// mint NFT
+async function mintNFT(idx){
+  const p = state.products[idx];
+  const ownerId = walletSelect.value || state.wallets[0].id;
+  const tokenId = `NFT-${uuidv4().toUpperCase().slice(0,12)}`;
+  // metadata to be hashed
+  const meta = {
+    sku: p.sku,
+    name: p.name,
+    description: `${p.style} — ${p.color}. Utilidades: ${p.utilities.join("; ")}`,
+    price: p.price,
+    edition: p.edition,
+    utilities: p.utilities,
+    mintedAt: new Date().toISOString()
+  };
+  const metaStr = JSON.stringify(meta);
+  const fingerprint = await sha256Hex(metaStr + tokenId);
+  const token = { tokenId, owner: ownerId, meta, fingerprint };
+  // save
+  state.minted.push(token);
+  const w = state.wallets.find(x=>x.id===ownerId);
+  if(w) w.tokens.push(token);
+  save();
+  renderGallery();
+  kMinted.textContent = state.minted.length;
+  alert(`Mint completado: ${tokenId}\nHuella SHA-256: ${fingerprint.slice(0,12)}...`);
+  // show token details
+  showTokenInUI(token);
+}
+
+// helper to show token after mint
+function showTokenInUI(token){
+  detTitle.textContent = `Token ${token.tokenId} (mint)`;
+  detBody.innerHTML = `
+    <div class="row">
+      <div style="flex:1">
+        <div><strong>${token.meta.name}</strong></div>
+        <div class="muted mono">Token: ${token.tokenId}</div>
+        <div class="muted mono">Huella: ${token.fingerprint}</div>
+        <div style="margin-top:8px" class="row">
+          <button class="btn" id="dlNewMeta">Descargar JSON</button>
+          <button class="btn ghost" id="showNewQR" style="margin-left:6px">Mostrar QR</button>
+        </div>
+      </div>
+      <div style="width:200px">
+        <img src="${state.products.find(p=>p.sku===token.meta.sku).img}" alt="${token.meta.name}" style="width:100%;height:160px;object-fit:cover;border-radius:8px" />
+      </div>
+    </div>
+  `;
+  document.getElementById('dlNewMeta').addEventListener('click', ()=>downloadFile(`${token.tokenId}.json`, JSON.stringify(token, null, 2)));
+  document.getElementById('showNewQR').addEventListener('click', ()=>renderQRForJSON(JSON.stringify(token)));
+}
+
+// export wallet CSV
+function exportWalletCSV(wallet){
+  const rows = wallet.tokens.map(t=>({
+    tokenId: t.tokenId,
+    name: t.meta.name,
+    sku: t.meta.sku,
+    price: t.meta.price,
+    fingerprint: t.fingerprint
+  }));
+  const headers = ['tokenId','name','sku','price','fingerprint'];
+  const csv = [headers.join(',')].concat(rows.map(r=>headers.map(h=>`"${String(r[h]).replace(/"/g,'""')}"`).join(','))).join('\n');
+  downloadFile(`${wallet.id}_tokens.csv`, csv, 'text/csv');
+}
+
+// export all JSON
+document.getElementById('exportAllBtn').addEventListener('click', ()=>{
+  downloadFile('mattel_nft_sim_export.json', JSON.stringify(state, null, 2));
+});
+
+// reset local
+document.getElementById('resetBtn').addEventListener('click', ()=> {
+  if(!confirm('Resetear datos locales? Esto eliminará tokens mintados y wallets localmente.')) return;
+  localStorage.removeItem(STORAGE_KEY);
+  location.reload();
+});
+
+// show wallet button
+document.getElementById('showWalletBtn').addEventListener('click', ()=> showWalletContents(walletSelect.value));
+
+// attach click handlers on gallery buttons (delegation)
+galleryEl.addEventListener('click', (ev)=>{
+  const b = ev.target.closest('button[data-idx]');
+  if(b){ showProductDetail(parseInt(b.getAttribute('data-idx'),10)); }
+});
+
+// view token details global (used inline)
+window.viewTokenDetails = (ev) => { viewTokenDetails(ev); };
+
+// transfer (inline handler uses transferTokenPrompt above)
+window.transferTokenPrompt = (ev) => { transferTokenPrompt(ev); };
+
+function escapeHtml(str){ return String(str).replace(/[&<>"']/g, m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[m])); }
+
+// initial render
+renderGallery();
+renderWalletSelector();
+kMinted.textContent = state.minted.length;
+
+// set selected wallet default
+if(state.wallets.length) walletSelect.value = state.wallets[0].id;
+
+// add simple interaction: clicking a minted token from anywhere (demo)
+document.addEventListener('click', (e)=>{
+  // allow clicking on elements with data-token to view
+  const el = e.target.closest('[data-token]');
+  if(el && el.getAttribute('data-token')) {
+    const tokenId = el.getAttribute('data-token');
+    const t = state.minted.find(x=>x.tokenId===tokenId);
+    if(t) { // show
+      showTokenInUI(t);
+    }
+  }
+});
+
+</script>
+</body>
+</html>
